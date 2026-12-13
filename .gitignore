@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build artifacts
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+.lan-tls/
+/.aws/
+/.agents/
+/.codex/
+
+# Testing & coverage
+coverage/
+blob-report/
+playwright-report/
+test-results/
+playwright/.cache/
+
+# Backups & runtime data
+backups/
+*.sql.gz
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,389 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum Language {
+  VI
+  EN
+}
+
+enum ThemeMode {
+  DARK
+  LIGHT
+}
+
+enum GameVariant {
+  CHESS
+  XIANGQI
+}
+
+enum GameMode {
+  LOCAL
+  AI
+  ONLINE
+}
+
+enum PlayerSide {
+  FIRST
+  SECOND
+}
+
+enum SidePreference {
+  FIRST
+  SECOND
+  RANDOM
+}
+
+enum TimeControlCategory {
+  BULLET
+  BLITZ
+  RAPID
+  CLASSICAL
+  UNLIMITED
+  CUSTOM
+}
+
+enum RoomStatus {
+  OPEN
+  IN_GAME
+  CLOSED
+}
+
+enum GameStatus {
+  WAITING
+  ACTIVE
+  COMPLETED
+  ABORTED
+}
+
+enum GameResult {
+  FIRST_WIN
+  SECOND_WIN
+  DRAW
+  ABORTED
+}
+
+enum TerminationReason {
+  CHECKMATE
+  STALEMATE
+  RESIGNATION
+  TIMEOUT
+  DRAW_AGREEMENT
+  REPETITION
+  FIFTY_MOVE
+  SEVENTY_FIVE_MOVE
+  INSUFFICIENT_MATERIAL
+  PERPETUAL_CHECK
+  PERPETUAL_CHASE
+  ABORTED
+}
+
+enum EngineType {
+  STOCKFISH
+  PIKAFISH
+}
+
+enum AnalysisStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum EngineJobType {
+  AI_MOVE
+  HINT
+  ANALYSIS
+}
+
+enum EngineJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  displayName  String
+  email        String?   @unique
+  passwordHash String?
+  isGuest      Boolean   @default(false)
+  role         UserRole  @default(USER)
+  avatarUrl    String?
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions       Session[]
+  preference     UserPreference?
+  hostedRooms    GameRoom[]        @relation("HostedRooms")
+  participations GameParticipant[]
+  ratings        Rating[]
+  ratingHistory  RatingHistory[]
+  statistics     UserStatistics[]
+  auditLogs      AuditLog[]
+
+  @@index([isGuest])
+  @@index([createdAt])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  csrfToken String
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model UserPreference {
+  id               String      @id @default(cuid())
+  userId           String      @unique
+  language         Language    @default(VI)
+  theme            ThemeMode   @default(LIGHT)
+  preferredVariant GameVariant @default(CHESS)
+  boardTheme       String      @default("slate")
+  pieceTheme       String      @default("classic")
+  soundEnabled     Boolean     @default(true)
+  autoRotateLocal  Boolean     @default(false)
+  showCoordinates  Boolean     @default(true)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model GameRoom {
+  id                  String              @id @default(cuid())
+  code                String              @unique
+  inviteToken         String              @unique
+  hostUserId          String
+  variant             GameVariant
+  isPrivate           Boolean             @default(false)
+  isRated             Boolean             @default(false)
+  timeControlCategory TimeControlCategory @default(RAPID)
+  initialTimeMs       Int                 @default(600000)
+  incrementMs         Int                 @default(0)
+  preferredHostSide   SidePreference      @default(RANDOM)
+  status              RoomStatus          @default(OPEN)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  host  User   @relation("HostedRooms", fields: [hostUserId], references: [id], onDelete: Cascade)
+  games Game[]
+
+  @@index([status, isPrivate, variant])
+  @@index([hostUserId])
+}
+
+model Game {
+  id                  String              @id @default(cuid())
+  roomId              String?
+  variant             GameVariant
+  mode                GameMode
+  isRated             Boolean             @default(false)
+  status              GameStatus          @default(WAITING)
+  initialFen          String
+  currentFen          String
+  currentTurn         PlayerSide          @default(FIRST)
+  timeControlCategory TimeControlCategory @default(RAPID)
+  initialTimeMs       Int                 @default(600000)
+  incrementMs         Int                 @default(0)
+  firstRemainingMs    Int                 @default(600000)
+  secondRemainingMs   Int                 @default(600000)
+  lastMoveAt          DateTime?
+  version             Int                 @default(0)
+  result              GameResult?
+  terminationReason   TerminationReason?
+  aiLevel             Int?
+  ratingProcessed     Boolean             @default(false)
+  startedAt           DateTime?
+  endedAt             DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  room          GameRoom?         @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  participants  GameParticipant[]
+  moves         GameMove[]
+  ratingHistory RatingHistory[]
+  analysis      GameAnalysis?
+  engineJobs    EngineJob[]
+
+  @@index([status, variant, createdAt])
+  @@index([roomId])
+  @@index([endedAt])
+}
+
+model GameParticipant {
+  id             String      @id @default(cuid())
+  gameId         String
+  userId         String?
+  side           PlayerSide
+  isAi           Boolean     @default(false)
+  aiEngine       EngineType?
+  ratingBefore   Int?
+  ratingDelta    Int?
+  connectedAt    DateTime?
+  disconnectedAt DateTime?
+  createdAt      DateTime    @default(now())
+
+  game Game  @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([gameId, side])
+  @@index([userId])
+}
+
+model GameMove {
+  id              String     @id @default(cuid())
+  gameId          String
+  ply             Int
+  side            PlayerSide
+  uciMove         String
+  notation        String
+  fenAfter        String
+  remainingTimeMs Int
+  elapsedMs       Int
+  requestId       String?
+  evaluationCp    Int?
+  bestMoveUci     String?
+  createdAt       DateTime   @default(now())
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, ply])
+  @@unique([gameId, requestId])
+  @@index([gameId, createdAt])
+}
+
+model Rating {
+  id                  String              @id @default(cuid())
+  userId              String
+  variant             GameVariant
+  timeControlCategory TimeControlCategory
+  rating              Int                 @default(1200)
+  gamesPlayed         Int                 @default(0)
+  highestRating       Int                 @default(1200)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, variant, timeControlCategory])
+  @@index([variant, timeControlCategory, rating(sort: Desc)])
+}
+
+model RatingHistory {
+  id                  String              @id @default(cuid())
+  userId              String
+  gameId              String
+  variant             GameVariant
+  timeControlCategory TimeControlCategory
+  ratingBefore        Int
+  ratingAfter         Int
+  delta               Int
+  createdAt           DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, userId])
+  @@index([userId, variant, timeControlCategory, createdAt])
+}
+
+model UserStatistics {
+  id                  String              @id @default(cuid())
+  userId              String
+  variant             GameVariant
+  timeControlCategory TimeControlCategory
+  wins                Int                 @default(0)
+  draws               Int                 @default(0)
+  losses              Int                 @default(0)
+  totalGames          Int                 @default(0)
+  currentWinStreak    Int                 @default(0)
+  bestWinStreak       Int                 @default(0)
+  updatedAt           DateTime            @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, variant, timeControlCategory])
+}
+
+model GameAnalysis {
+  id             String         @id @default(cuid())
+  gameId         String         @unique
+  status         AnalysisStatus @default(PENDING)
+  engineName     EngineType
+  depth          Int            @default(12)
+  firstAccuracy  Float?
+  secondAccuracy Float?
+  summaryJson    Json?
+  evalSeriesJson Json?
+  completedAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+}
+
+model EngineJob {
+  id          String          @id @default(cuid())
+  gameId      String?
+  variant     GameVariant
+  jobType     EngineJobType
+  priority    Int             @default(5)
+  status      EngineJobStatus @default(QUEUED)
+  fen         String
+  depth       Int?
+  movetimeMs  Int?
+  resultJson  Json?
+  error       String?
+  attempts    Int             @default(0)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  game Game? @relation(fields: [gameId], references: [id], onDelete: SetNull)
+
+  @@index([status, priority, createdAt])
+  @@index([gameId])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorUserId  String?
+  action       String
+  targetType   String?
+  targetId     String?
+  ipAddress    String?
+  metadataJson Json?
+  createdAt    DateTime @default(now())
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+}

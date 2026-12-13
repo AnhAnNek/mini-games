@@ -1,0 +1,82 @@
+name: chess-arena
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: chess-arena-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-chess_arena}
+      MYSQL_USER: ${MYSQL_USER:-chess_arena}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - chess_mysql_data:/var/lib/mysql
+    networks:
+      - chess-internal
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "${DB_CPU_LIMIT:-1.0}"
+          memory: "${DB_MEMORY_LIMIT:-1024M}"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: chess-arena:latest
+    container_name: chess-arena-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      APP_NAME: ${APP_NAME:-Chess Arena}
+      APP_DOMAIN: ${APP_DOMAIN:-chess.antv.info}
+      APP_ORIGIN: ${APP_ORIGIN:-https://chess.antv.info}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://chess.antv.info}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: mysql://${MYSQL_USER:-chess_arena}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-chess_arena}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set in .env}
+      CSRF_SECRET: ${CSRF_SECRET:?CSRF_SECRET must be set in .env}
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-chess_arena_sid}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-604800}
+      GUEST_SESSION_TTL_SECONDS: ${GUEST_SESSION_TTL_SECONDS:-259200}
+      STOCKFISH_PATH: ${STOCKFISH_PATH:-/usr/local/bin/stockfish}
+      PIKAFISH_PATH: ${PIKAFISH_PATH:-/usr/local/bin/pikafish}
+      PIKAFISH_EVAL_FILE: ${PIKAFISH_EVAL_FILE:-}
+      ENGINE_THREADS: ${ENGINE_THREADS:-1}
+      ENGINE_HASH_MB: ${ENGINE_HASH_MB:-32}
+      ENGINE_MAX_CONCURRENT: ${ENGINE_MAX_CONCURRENT:-1}
+      ENGINE_QUEUE_MAX_SIZE: ${ENGINE_QUEUE_MAX_SIZE:-32}
+      ENGINE_MOVE_TIMEOUT_MS: ${ENGINE_MOVE_TIMEOUT_MS:-5000}
+    networks:
+      - chess-internal
+    stop_grace_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "${APP_CPU_LIMIT:-2.0}"
+          memory: "${APP_MEMORY_LIMIT:-1536M}"
+
+volumes:
+  chess_mysql_data:
+
+networks:
+  chess-internal:
+    name: chess-arena-internal
+    driver: bridge
