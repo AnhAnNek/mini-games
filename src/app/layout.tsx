@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import React from 'react';
 import { normalizeLocale } from '@/client/i18n/dictionaries';
+import { parseMusicTrack } from '@/components/game/music-tracks';
 import {
   AppPreferencesProvider,
   type ThemeMode,
@@ -25,6 +26,8 @@ export default async function RootLayout({
   const initialLocale = normalizeLocale(cookieStore.get('chess_arena_lang')?.value);
   const rawTheme = cookieStore.get('chess_arena_theme')?.value;
   const initialTheme: ThemeMode = rawTheme === 'dark' ? 'dark' : 'light';
+  const initialMusicEnabled = cookieStore.get('chess_arena_music')?.value !== 'off';
+  const initialMusicTrack = parseMusicTrack(cookieStore.get('chess_arena_music_track')?.value);
 
   return (
     <html
@@ -32,8 +35,13 @@ export default async function RootLayout({
       className={initialTheme === 'dark' ? 'dark' : undefined}
       suppressHydrationWarning
     >
-      <body className="flex min-h-screen flex-col antialiased">
-        <AppPreferencesProvider initialLocale={initialLocale} initialTheme={initialTheme}>
+      <body className="flex min-h-screen flex-col antialiased" suppressHydrationWarning>
+        <AppPreferencesProvider
+          initialLocale={initialLocale}
+          initialTheme={initialTheme}
+          initialMusicEnabled={initialMusicEnabled}
+          initialMusicTrack={initialMusicTrack}
+        >
           <Navbar />
           <main className="flex-1">{children}</main>
           <Footer />

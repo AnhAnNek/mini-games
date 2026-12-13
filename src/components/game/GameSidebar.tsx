@@ -2,11 +2,12 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { ListOrdered, Mic } from 'lucide-react';
+import type { GameVariant } from '@/core/game/types';
 import { MoveHistory } from './MoveHistory';
 import type { GameLocale } from './PlayerCard';
 
 export function GameSidebar({
-  title, detail, status, connection, moves, currentPly, locale, controls, voice, message, hintMessage, hintExplanation, onSelectPly,
+  title, detail, status, connection, moves, currentPly, locale, variant = 'CHESS', controls, voice, message, hintMessage, hintExplanation, onSelectPly,
 }: {
   title: string;
   detail?: string;
@@ -15,6 +16,7 @@ export function GameSidebar({
   moves: readonly string[];
   currentPly: number;
   locale: GameLocale;
+  variant?: GameVariant;
   controls: ReactNode;
   voice?: ReactNode;
   message?: string;
@@ -70,7 +72,7 @@ export function GameSidebar({
         })}
       </div>
       <div hidden={currentTab !== 'moves'} id={`${id}-panel-moves`} role="tabpanel" aria-labelledby={`${id}-tab-moves`} className="game-panel min-h-0 flex-1 flex-col">
-        {currentTab === 'moves' && <MoveHistory moves={moves} currentPly={currentPly} locale={locale} onSelectPly={onSelectPly} />}
+        {currentTab === 'moves' && <MoveHistory moves={moves} currentPly={currentPly} locale={locale} variant={variant} onSelectPly={onSelectPly} />}
       </div>
       {voice && (
         <div hidden={currentTab !== 'voice'} id={`${id}-panel-voice`} role="tabpanel" aria-labelledby={`${id}-tab-voice`} className="game-panel min-h-0 flex-1 flex-col justify-center overflow-y-auto p-4">

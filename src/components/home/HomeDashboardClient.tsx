@@ -26,7 +26,7 @@ interface Props {
 }
 
 export function HomeDashboardClient({ initialData }: Props) {
-  const { dict, selectedVariant, setSelectedVariant } = useAppPreferences();
+  const { dict, locale, selectedVariant, setSelectedVariant } = useAppPreferences();
   const variantQuery = `?variant=${selectedVariant.toLowerCase()}`;
 
   const modeCards = [
@@ -135,7 +135,7 @@ export function HomeDashboardClient({ initialData }: Props) {
                   : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'
               }`}
             >
-              <XiangqiBoardPreviewSvg />
+              <XiangqiBoardPreviewSvg locale={locale} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-lg font-semibold text-slate-900 dark:text-white">

@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { DICTIONARIES, type Dictionary, type Locale } from '@/client/i18n/dictionaries';
+import type { MusicTrackId } from '@/components/game/music-tracks';
 import type { GameVariant } from '@/core/game/types';
 
 export type ThemeMode = 'dark' | 'light';
@@ -11,10 +12,14 @@ interface AppPreferencesContextValue {
   dict: Dictionary;
   theme: ThemeMode;
   selectedVariant: GameVariant;
+  musicEnabled: boolean;
+  musicTrack: MusicTrackId;
   setLocale: (next: Locale) => void;
   toggleLocale: () => void;
   setTheme: (next: ThemeMode) => void;
   toggleTheme: () => void;
+  setMusicEnabled: (enabled: boolean) => void;
+  setMusicTrack: (track: MusicTrackId) => void;
   setSelectedVariant: (variant: GameVariant) => void;
 }
 
@@ -23,13 +28,17 @@ const AppPreferencesContext = createContext<AppPreferencesContextValue | null>(n
 interface Props {
   initialLocale: Locale;
   initialTheme: ThemeMode;
+  initialMusicEnabled: boolean;
+  initialMusicTrack: MusicTrackId;
   children: React.ReactNode;
 }
 
-export function AppPreferencesProvider({ initialLocale, initialTheme, children }: Props) {
+export function AppPreferencesProvider({ initialLocale, initialTheme, initialMusicEnabled, initialMusicTrack, children }: Props) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const [theme, setThemeState] = useState<ThemeMode>(initialTheme);
   const [selectedVariant, setSelectedVariant] = useState<GameVariant>('CHESS');
+  const [musicEnabled, setMusicEnabledState] = useState(initialMusicEnabled);
+  const [musicTrack, setMusicTrackState] = useState(initialMusicTrack);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -59,19 +68,33 @@ export function AppPreferencesProvider({ initialLocale, initialTheme, children }
     setTheme(theme === 'dark' ? 'light' : 'dark');
   }, [theme, setTheme]);
 
+  const setMusicEnabled = useCallback((enabled: boolean) => {
+    setMusicEnabledState(enabled);
+    document.cookie = `chess_arena_music=${enabled ? 'on' : 'off'}; path=/; max-age=31536000; SameSite=Lax`;
+  }, []);
+
+  const setMusicTrack = useCallback((track: MusicTrackId) => {
+    setMusicTrackState(track);
+    document.cookie = `chess_arena_music_track=${track}; path=/; max-age=31536000; SameSite=Lax`;
+  }, []);
+
   const value = useMemo<AppPreferencesContextValue>(
     () => ({
       locale,
       dict: DICTIONARIES[locale],
       theme,
       selectedVariant,
+      musicEnabled,
+      musicTrack,
       setLocale,
       toggleLocale,
       setTheme,
       toggleTheme,
+      setMusicEnabled,
+      setMusicTrack,
       setSelectedVariant,
     }),
-    [locale, theme, selectedVariant, setLocale, toggleLocale, setTheme, toggleTheme],
+    [locale, theme, selectedVariant, musicEnabled, musicTrack, setLocale, toggleLocale, setTheme, toggleTheme, setMusicEnabled, setMusicTrack],
   );
 
   return (

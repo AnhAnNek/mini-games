@@ -1,10 +1,27 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
+import type { MusicTrackId } from './music-tracks';
 
-export function GameLayout({ board, sidebar }: { board: ReactNode; sidebar: ReactNode }) {
+export function GameLayout({ board, sidebar, musicRef, trackId, onBoardInteraction }: {
+  board: ReactNode;
+  sidebar: ReactNode;
+  musicRef: Ref<HTMLAudioElement>;
+  trackId: MusicTrackId;
+  onBoardInteraction: () => void;
+}) {
   return (
     <div className="game-layout">
-      <section className="game-stage min-w-0 space-y-2">{board}</section>
+      <section
+        className="game-stage min-w-0 space-y-2"
+        onClickCapture={onBoardInteraction}
+        onPointerUpCapture={onBoardInteraction}
+        onKeyDownCapture={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') onBoardInteraction();
+        }}
+      >
+        {board}
+      </section>
       {sidebar}
+      <audio ref={musicRef} src={`/sounds/${trackId}.mp3`} loop preload="none" hidden />
     </div>
   );
 }

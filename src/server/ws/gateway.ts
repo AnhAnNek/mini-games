@@ -48,8 +48,8 @@ const gameMoveSchema = z.object({
   gameId: z.string().min(8).max(64),
   expectedVersion: z.number().int().nonnegative(),
   requestId: z.string().min(8).max(80),
-  from: z.string().regex(/^[a-h][1-8]$/),
-  to: z.string().regex(/^[a-h][1-8]$/),
+  from: z.string().regex(/^[a-i][0-9]$/),
+  to: z.string().regex(/^[a-i][0-9]$/),
   promotion: z.enum(['q', 'r', 'b', 'n']).optional(),
 }).strict();
 
@@ -200,6 +200,7 @@ export function attachSocketGateway(
           roomId: room.roomId,
           code: room.code,
           inviteToken: room.inviteToken,
+          variant: parsed.data.variant,
           side: 'FIRST',
         });
         socket.emit('room:update', { roomId: room.roomId, code: room.code, status: 'OPEN' });
@@ -297,7 +298,7 @@ export function attachSocketGateway(
         });
         io.to(roomId).emit('game:state', {
           gameId: move.gameId,
-          variant: 'CHESS',
+          variant: move.variant,
           currentFen: move.fenAfter,
           currentTurn: move.currentTurn,
           version: move.version,

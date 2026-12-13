@@ -8,8 +8,8 @@
     "pnpm": ">=10.0.0"
   },
   "scripts": {
-    "dev": "tsx watch src/server/main.ts",
-    "dev:next": "next dev --turbopack",
+    "dev": "node --import ./scripts/dev-port.mjs --import tsx --watch src/server/main.ts",
+    "dev:next": "node --import ./scripts/dev-port.mjs ./node_modules/next/dist/bin/next dev --turbopack",
     "build:next": "next build",
     "build:server": "tsc -p tsconfig.server.json",
     "build": "pnpm build:next && pnpm build:server",

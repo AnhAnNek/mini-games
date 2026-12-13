@@ -86,7 +86,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000`. To run the Docker app alongside the development server, set `PORT=3001` in `.env` for Docker and configure `ALLOWED_ORIGINS` for that port. To override the development port, set `PORT` in the shell when starting `pnpm dev`.
 
 ---
 

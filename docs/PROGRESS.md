@@ -4,6 +4,11 @@
 **Phase 1 — Foundation** (In Progress)
 
 ## Completed Tasks
+- [x] Added quiet background music for local and online games, with a separate saved toggle.
+- [x] Made the development and Docker host ports independently configurable so both can run alongside each other.
+- [x] Added a bilingual check banner above the Xiangqi board for local and online play.
+- [x] Added local and private online Xiangqi with a 9×10 intersection board, legal move highlighting, move review, bilingual hints, and shared room clocks, reconnect, and voice controls.
+- [x] Added Xiangqi movement and endgame validation for casual games, with coverage for piece blockers, flying generals, repetition, and stalemate as a loss.
 - [x] Restored online voice chat when either player reloads and enables their microphone again. The other player keeps their microphone enabled while a fresh WebRTC call is established.
 - [x] Made chess move history cells selectable in local and online games, with read-only position review and a return to the live online board.
 - [x] Added in-game access to private invite links and restored existing seats when players reopen the link with their original session.

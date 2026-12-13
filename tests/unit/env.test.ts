@@ -17,6 +17,21 @@ describe('Environment Configuration (src/config/env)', () => {
     expect(env.allowedOriginsList).toEqual([
       'http://localhost:3000',
       'https://chess.antv.info',
+      'http://127.0.0.1:3000',
+    ]);
+  });
+
+  it('allows guest authentication and sockets on the selected development port', () => {
+    const env = parseEnv({
+      NODE_ENV: 'development',
+      PORT: '3001',
+      ALLOWED_ORIGINS: 'https://chess.antv.info',
+    });
+
+    expect(env.allowedOriginsList).toEqual([
+      'https://chess.antv.info',
+      'http://localhost:3001',
+      'http://127.0.0.1:3001',
     ]);
   });
 
@@ -36,9 +51,11 @@ describe('Environment Configuration (src/config/env)', () => {
       TRUST_PROXY: 'true',
       SESSION_SECRET: 'a'.repeat(40),
       CSRF_SECRET: 'b'.repeat(40),
+      ALLOWED_ORIGINS: 'https://chess.antv.info',
     });
 
     expect(env.NODE_ENV).toBe('production');
     expect(env.TRUST_PROXY).toBe(true);
+    expect(env.allowedOriginsList).toEqual(['https://chess.antv.info']);
   });
 });

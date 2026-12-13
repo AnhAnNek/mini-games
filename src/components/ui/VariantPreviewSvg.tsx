@@ -41,7 +41,7 @@ export function ChessBoardPreviewSvg() {
   );
 }
 
-export function XiangqiBoardPreviewSvg() {
+export function XiangqiBoardPreviewSvg({ locale }: { locale: 'vi' | 'en' }) {
   const padX = 16;
   const padY = 14;
   const dx = 16;
@@ -127,13 +127,13 @@ export function XiangqiBoardPreviewSvg() {
         fontSize="8.5"
         className="fill-amber-950/75 dark:fill-amber-200/75"
       >
-        楚河 漢界
+        {locale === 'vi' ? 'Sông' : 'River'}
       </text>
 
       {/* Sample Black General on intersection (col 4, row 0) */}
       <g transform={`translate(${padX + 4 * dx}, ${padY})`}>
         <circle r="7.5" fill="#fef3c7" stroke="#1e293b" strokeWidth="1.2" />
-        <text y="3" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#0f172a">
+        <text className="xiangqi-glyph" y="3" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#0f172a">
           將
         </text>
       </g>
@@ -141,7 +141,7 @@ export function XiangqiBoardPreviewSvg() {
       {/* Sample Red General on intersection (col 4, row 9) */}
       <g transform={`translate(${padX + 4 * dx}, ${padY + 9 * dy})`}>
         <circle r="7.5" fill="#fef3c7" stroke="#b91c1c" strokeWidth="1.2" />
-        <text y="3" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#b91c1c">
+        <text className="xiangqi-glyph" y="3" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#b91c1c">
           帥
         </text>
       </g>
@@ -149,7 +149,7 @@ export function XiangqiBoardPreviewSvg() {
       {/* Sample Red Cannon on intersection (col 1, row 7) */}
       <g transform={`translate(${padX + 1 * dx}, ${padY + 7 * dy})`}>
         <circle r="7.5" fill="#fef3c7" stroke="#b91c1c" strokeWidth="1.2" />
-        <text y="3" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#b91c1c">
+        <text className="xiangqi-glyph" y="3" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#b91c1c">
           炮
         </text>
       </g>

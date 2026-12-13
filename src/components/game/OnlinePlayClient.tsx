@@ -2,48 +2,50 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { Chess, type Square } from 'chess.js';
 import Link from 'next/link';
 import { ChevronsRight, Copy, Flag, Headphones, Lightbulb, Mic, MicOff, RotateCw, Sparkles, Swords, Trophy, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
-import { ChessBoard, type BoardMove } from './ChessBoard';
+import { GameBoard } from './GameBoard';
+import { sideName } from './GamePiece';
 import { PlayerCard } from './PlayerCard';
 import { GameLayout, GameSetup } from './GameLayout';
 import { GameSidebar } from './GameSidebar';
 import { GameAction, GameControls } from './GameControls';
+import { GameMusicControls } from './GameMusicControls';
 import { GameDialog } from './GameDialog';
-import { gameMaterial, readChessHistory } from './game-material';
+import { gameMaterial } from './game-material';
+import { useGameMusic } from './useGameMusic';
 import { useMoveSound } from './useMoveSound';
 import { useOnlineVoice } from './useOnlineVoice';
-import { useChessHint } from './useChessHint';
-import { CHESS_INITIAL_FEN } from '@/core/chess';
+import { useMoveHint } from './useMoveHint';
+import { boardPosition, INITIAL_FEN, readGameHistory } from '@/core/game/board';
 import { useAppPreferences } from '@/components/providers/AppPreferencesProvider';
-import type { GameResult, PlayerSide, TerminationReason } from '@/core/game/types';
+import type { GameResult, GameVariant, PlayerSide, TerminationReason } from '@/core/game/types';
 import type { ClientToServerEvents, ServerToClientEvents } from '@/server/ws/events';
 
 type ArenaClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-const NO_TARGETS = new Set<Square>();
+const NO_TARGETS = new Set<string>();
 function noop() {}
 
 const TEXT = {
   en: {
-    board: 'Chess board', title: 'Play online', subtitle: 'Create a private room and invite someone to play live.',
+    chess: 'International Chess', xiangqi: 'Xiangqi', variant: 'Game variant', title: 'Play online', subtitle: 'Create a private room and invite someone to play live.',
     create: 'Create invite room', join: 'Join a room', code: 'Room code', joinButton: 'Join',
     connecting: 'Connecting…', connected: 'Connected', disconnected: 'Disconnected',
     waiting: 'Waiting for your opponent. Share the invite link.', copy: 'Copy invite link', copied: 'Copied',
     reinvite: 'Invite back', rejoinHint: 'Send this link to the original player. They should open it in the same browser they used to join.',
     copyManually: 'Select and copy the invite link.', voiceNeedsHttps: 'Voice chat requires HTTPS or localhost.',
-    first: 'White', second: 'Black', turn: (name: string) => `${name} to move`,
+    turn: (name: string) => `${name} to move`,
     check: 'Check', checkmate: (name: string) => `Checkmate — ${name} wins`, draw: 'Draw',
-    firstWins: 'White wins', secondWins: 'Black wins',
-    choose: 'Select a piece, then its destination.', moves: 'Moves', noMoves: 'No moves yet.',
+    ended: 'Game ended',
+    stalemate: 'No legal moves', perpetualCheck: 'Perpetual check', perpetualChase: 'Perpetual chase',
+    sixtyMove: '60 moves without a capture',
     resign: 'Resign', micOn: 'Enable voice', micOff: 'Mute microphone', micResume: 'Unmute microphone',
     voiceOff: 'Voice chat is off.', voiceWaiting: 'Waiting for your opponent to enable their microphone.',
     voiceConnecting: 'Connecting voice…', voiceConnected: 'Voice connected',
     voiceFailed: 'The voice connection failed.', voiceRetry: 'Reconnect voice', voicePlay: 'Play remote audio',
     voicePermission: 'Microphone access was denied or is unavailable.',
     inviteRequired: 'Open the full invite link to join this private room.',
-    invalidCode: 'Enter the room code from your invite link.', xiangqi: 'Online Xiangqi is not available yet.',
     you: 'You', opponent: 'Opponent', reconnecting: 'Reconnecting…', room: 'Room', invite: 'Invite link',
     controls: 'Game controls', flip: 'Flip board', sound: 'Move sound', close: 'Close', cancel: 'Cancel',
     confirmResign: 'Resign this game?', resignDetail: 'Your opponent will win the game.',
@@ -53,23 +55,23 @@ const TEXT = {
     back: 'Back to home', time: 'Clock', fiveMinutes: '5 minutes', tenMinutes: '10 minutes', unlimited: 'Unlimited',
   },
   vi: {
-    board: 'Bàn cờ vua', title: 'Đấu trực tuyến', subtitle: 'Tạo phòng riêng và gửi lời mời để đấu trực tiếp.',
+    chess: 'Cờ vua quốc tế', xiangqi: 'Cờ tướng', variant: 'Loại cờ', title: 'Đấu trực tuyến', subtitle: 'Tạo phòng riêng và gửi lời mời để đấu trực tiếp.',
     create: 'Tạo phòng mời đấu', join: 'Tham gia phòng', code: 'Mã phòng', joinButton: 'Vào phòng',
     connecting: 'Đang kết nối…', connected: 'Đã kết nối', disconnected: 'Mất kết nối',
     waiting: 'Đang chờ đối thủ. Hãy gửi liên kết mời.', copy: 'Sao chép liên kết', copied: 'Đã sao chép',
     reinvite: 'Mời vào lại', rejoinHint: 'Gửi link này cho người đã vào phòng. Họ cần mở bằng đúng trình duyệt đã dùng để đấu.',
     copyManually: 'Hãy chọn và sao chép liên kết mời.', voiceNeedsHttps: 'Voice chat cần HTTPS hoặc localhost.',
-    first: 'Trắng', second: 'Đen', turn: (name: string) => `Lượt ${name}`,
+    turn: (name: string) => `Lượt ${name}`,
     check: 'Chiếu', checkmate: (name: string) => `Chiếu hết — ${name} thắng`, draw: 'Hòa',
-    firstWins: 'Trắng thắng', secondWins: 'Đen thắng',
-    choose: 'Chọn quân cờ, sau đó chọn ô muốn đi.', moves: 'Nước đi', noMoves: 'Chưa có nước đi.',
+    ended: 'Ván đấu đã kết thúc',
+    stalemate: 'Hết nước đi hợp lệ', perpetualCheck: 'Trường chiếu', perpetualChase: 'Trường bắt',
+    sixtyMove: '60 lượt không bắt quân',
     resign: 'Đầu hàng', micOn: 'Bật voice chat', micOff: 'Tắt micro', micResume: 'Bật lại micro',
     voiceOff: 'Voice chat đang tắt.', voiceWaiting: 'Đang chờ đối thủ bật micro.',
     voiceConnecting: 'Đang kết nối thoại…', voiceConnected: 'Đã kết nối thoại',
     voiceFailed: 'Không thể kết nối thoại.', voiceRetry: 'Kết nối lại thoại', voicePlay: 'Phát âm thanh đối thủ',
     voicePermission: 'Không thể truy cập micro. Hãy kiểm tra quyền sử dụng micro của trình duyệt.',
     inviteRequired: 'Mở toàn bộ liên kết mời để vào phòng riêng.',
-    invalidCode: 'Nhập mã phòng từ liên kết mời.', xiangqi: 'Đấu cờ tướng trực tuyến chưa sẵn sàng.',
     you: 'Bạn', opponent: 'Đối thủ', reconnecting: 'Đang kết nối lại…', room: 'Phòng', invite: 'Liên kết mời',
     controls: 'Điều khiển ván đấu', flip: 'Lật bàn cờ', sound: 'Âm thanh nước đi', close: 'Đóng', cancel: 'Hủy',
     confirmResign: 'Đầu hàng ván này?', resignDetail: 'Đối thủ sẽ thắng ván đấu.',
@@ -83,11 +85,13 @@ const TEXT = {
 export function OnlinePlayClient({
   initialRoomCode,
   initialInviteToken,
+  initialVariant,
 }: {
   initialRoomCode: string;
   initialInviteToken: string;
+  initialVariant?: GameVariant;
 }) {
-  const { locale, selectedVariant } = useAppPreferences();
+  const { locale, selectedVariant, setSelectedVariant } = useAppPreferences();
   const text = TEXT[locale];
   const socketRef = useRef<ArenaClientSocket | null>(null);
   const voiceAudioRef = useRef<HTMLAudioElement>(null);
@@ -111,19 +115,20 @@ export function OnlinePlayClient({
   const [gameId, setGameId] = useState('');
   const [side, setSide] = useState<PlayerSide | null>(null);
   const [roomStatus, setRoomStatus] = useState<'idle' | 'waiting' | 'active' | 'finished'>('idle');
+  const [lobbyVariant, setLobbyVariant] = useState(initialVariant ?? selectedVariant);
+  const [roomVariant, setRoomVariant] = useState<GameVariant | null>(null);
+  const [startFen, setStartFen] = useState('');
   const [fen, setFen] = useState('');
   const [version, setVersion] = useState(0);
   const [firstRemainingMs, setFirstRemainingMs] = useState(0);
   const [secondRemainingMs, setSecondRemainingMs] = useState(0);
   const [initialTimeMs, setInitialTimeMs] = useState(600_000);
   const [clockUpdatedAt, setClockUpdatedAt] = useState(Date.now);
-  const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
-  const [lastMove, setLastMove] = useState<BoardMove | null>(null);
+  const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [moves, setMoves] = useState<string[]>([]);
   const [reviewPly, setReviewPly] = useState<number | null>(null);
   const [movePending, setMovePending] = useState(false);
   const [message, setMessage] = useState('');
-  const [finishMessage, setFinishMessage] = useState('');
   const [resultCode, setResultCode] = useState<GameResult | null>(null);
   const [finishReason, setFinishReason] = useState<TerminationReason | null>(null);
   const [inviteLink, setInviteLink] = useState('');
@@ -136,23 +141,25 @@ export function OnlinePlayClient({
     setRoomSyncing(syncing);
   }, []);
 
-  const chess = useMemo(() => (fen ? new Chess(fen) : null), [fen]);
-  const boardEnded = useMemo(() => chess?.isGameOver() ?? true, [chess]);
-  const history = useMemo(() => readChessHistory(moves), [moves]);
+  const variant = roomVariant ?? lobbyVariant;
+  const boardLabel = variant === 'XIANGQI' ? text.xiangqi : text.chess;
+  const initialFen = startFen || INITIAL_FEN[variant];
+  const position = useMemo(() => fen ? boardPosition(variant, fen) : null, [variant, fen]);
+  const history = useMemo(() => readGameHistory(variant, initialFen, moves), [variant, initialFen, moves]);
   const reviewedMove = reviewPly !== null ? history[reviewPly - 1] : undefined;
   const viewingLive = !reviewedMove;
-  const displayedFen = reviewedMove?.after ?? (fen || CHESS_INITIAL_FEN);
-  const material = useMemo(() => {
-    const visibleHistory = reviewedMove ? history.slice(0, reviewPly ?? 0) : history;
-    return gameMaterial(displayedFen, visibleHistory);
-  }, [displayedFen, history, reviewPly, reviewedMove]);
+  const visiblePly = reviewedMove ? (reviewPly ?? history.length) : history.length;
+  const displayedFen = reviewedMove?.after ?? (fen || initialFen);
+  const material = useMemo(() =>
+    gameMaterial(variant, displayedFen, history.slice(0, visiblePly)),
+  [variant, displayedFen, history, visiblePly]);
   const sound = useMoveSound(moves.length);
+  const music = useGameMusic(roomStatus === 'active' && viewingLive && !resultCode);
   const voiceReady = connected && !roomSyncing && roomStatus === 'active';
   const voice = useOnlineVoice(socketRef, voiceAudioRef, roomStatus === 'active' ? gameId : null, voiceReady);
-  const legalTargets = useMemo(() => {
-    if (!chess || !selectedSquare) return new Set<Square>();
-    return new Set(chess.moves({ square: selectedSquare, verbose: true }).map((move) => move.to));
-  }, [chess, selectedSquare]);
+  const legalTargets = useMemo(() => new Set(
+    position && selectedSquare ? position.legalTargets(selectedSquare) : [],
+  ), [position, selectedSquare]);
 
   useEffect(() => {
     let active = true;
@@ -215,14 +222,6 @@ export function OnlinePlayClient({
       else callback();
     }
 
-    function resultLabel(result: string | null) {
-      if (!result) return '';
-      if (result === 'FIRST_WIN') return text.firstWins;
-      if (result === 'SECOND_WIN') return text.secondWins;
-      if (result === 'DRAW') return text.draw;
-      return locale === 'vi' ? 'Ván đấu đã kết thúc' : 'Game ended';
-    }
-
     socket.on('connect', () => {
       setConnected(true);
       setEverConnected(true);
@@ -251,9 +250,12 @@ export function OnlinePlayClient({
       try { window.sessionStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
       setRoomStatus('idle');
       setGameId('');
+      setFen('');
+      setStartFen('');
+      setRoomVariant(null);
+      setMoves([]);
       setReviewPly(null);
       gameIdRef.current = '';
-      setFinishMessage('');
       setResultCode(null);
       setFinishReason(null);
       setMessage(locale === 'vi' ? 'Phiên này không còn giữ ghế trong phòng.' : 'This session no longer holds a seat in the room.');
@@ -261,6 +263,7 @@ export function OnlinePlayClient({
     });
     socket.on('room:resumed', (room) => {
       rememberRoom(room.roomId);
+      setRoomVariant(room.variant);
       sideRef.current = room.side;
       setRoomCode(room.code);
       setSide(room.side);
@@ -271,6 +274,7 @@ export function OnlinePlayClient({
         gameIdRef.current = game.gameId;
         currentVersion = game.version;
         setGameId(game.gameId);
+        setStartFen(game.initialFen);
         setFen(game.fen);
         setVersion(game.version);
         setInitialTimeMs(game.initialTimeMs);
@@ -278,9 +282,8 @@ export function OnlinePlayClient({
         setSecondRemainingMs(game.secondRemainingMs);
         setClockUpdatedAt(Date.now());
         setMoves(game.moves);
-        setLastMove(readChessHistory(game.moves).at(-1) ?? null);
         setResultCode(game.result);
-        setFinishMessage(resultLabel(game.result));
+        setFinishReason(game.terminationReason);
         setRoomStatus(game.result ? 'finished' : 'active');
       } else if (room.inviteToken) {
         setRoomStatus('waiting');
@@ -298,6 +301,7 @@ export function OnlinePlayClient({
     });
     socket.on('room:created', (room) => {
       rememberRoom(room.roomId);
+      setRoomVariant(room.variant);
       sideRef.current = room.side;
       setRoomCode(room.code);
       setRoomInvite(room.code, room.inviteToken);
@@ -307,6 +311,7 @@ export function OnlinePlayClient({
     });
     socket.on('room:joined', (room) => {
       rememberRoom(room.roomId);
+      setRoomVariant(room.variant);
       currentVersion = room.version;
       sideRef.current = room.side;
       setRoomCode(room.code);
@@ -314,6 +319,7 @@ export function OnlinePlayClient({
       setGameId(room.gameId);
       gameIdRef.current = room.gameId;
       setSide(room.side);
+      setStartFen(room.initialFen);
       setFen(room.initialFen);
       setVersion(room.version);
       setInitialTimeMs(room.firstRemainingMs);
@@ -322,7 +328,6 @@ export function OnlinePlayClient({
       setClockUpdatedAt(Date.now());
       setRoomStatus('active');
       setMoves([]);
-      setLastMove(null);
       setReviewPly(null);
       finishRoomSync();
     });
@@ -336,6 +341,8 @@ export function OnlinePlayClient({
       currentVersion = game.version;
       setGameId(game.gameId);
       gameIdRef.current = game.gameId;
+      setRoomVariant(game.variant);
+      setStartFen(game.initialFen);
       setFen(game.initialFen);
       setVersion(game.version);
       setFirstRemainingMs(game.firstRemainingMs);
@@ -344,7 +351,6 @@ export function OnlinePlayClient({
       setClockUpdatedAt(Date.now());
       setRoomStatus('active');
       setMoves([]);
-      setLastMove(null);
       setReviewPly(null);
       setMessage('');
     }));
@@ -357,10 +363,6 @@ export function OnlinePlayClient({
       setFirstRemainingMs(move.firstRemainingMs);
       setSecondRemainingMs(move.secondRemainingMs);
       setClockUpdatedAt(Date.now());
-      setLastMove({
-        from: move.uciMove.slice(0, 2) as Square,
-        to: move.uciMove.slice(2, 4) as Square,
-      });
       setMoves((existing) => [...existing, move.notation]);
       setSelectedSquare(null);
       setMovePending(false);
@@ -373,7 +375,6 @@ export function OnlinePlayClient({
     socket.on('game:finish', (result) => afterResume(() => {
       if (result.gameId !== gameIdRef.current) return;
       setRoomStatus('finished');
-      setFinishMessage(resultLabel(result.result));
       setResultCode(result.result);
       setFinishReason(result.terminationReason);
       setConfirmResign(false);
@@ -391,28 +392,22 @@ export function OnlinePlayClient({
     if (roomStatus !== 'active' || initialTimeMs <= 0) return;
     const timer = window.setInterval(() => {
       const elapsed = Date.now() - clockUpdatedAt;
-      if (chess?.turn() === 'w') setFirstRemainingMs((remaining) => Math.max(0, remaining - elapsed));
+      if (position?.turn === 'w') setFirstRemainingMs((remaining) => Math.max(0, remaining - elapsed));
       else setSecondRemainingMs((remaining) => Math.max(0, remaining - elapsed));
       setClockUpdatedAt(Date.now());
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [chess, clockUpdatedAt, initialTimeMs, roomStatus]);
+  }, [position, clockUpdatedAt, initialTimeMs, roomStatus]);
 
-  const turnSide: PlayerSide | null = chess ? (chess.turn() === 'w' ? 'FIRST' : 'SECOND') : null;
-  const turnName = turnSide === 'FIRST' ? text.first : text.second;
-  const statusText = finishMessage || (chess?.isCheckmate()
-    ? text.checkmate(chess.turn() === 'w' ? text.second : text.first)
-    : chess?.isDraw()
-      ? text.draw
-      : chess?.isCheck()
-        ? `${text.turn(turnName)} · ${text.check}`
-        : text.turn(turnName));
+  const turnSide: PlayerSide | null = position ? (position.turn === 'w' ? 'FIRST' : 'SECOND') : null;
+  const turnName = sideName(variant, position?.turn ?? 'w', locale);
+  const statusText = position?.check ? `${text.turn(turnName)} · ${text.check}` : text.turn(turnName);
 
   function createRoom() {
     if (resumingRoomRef.current) return;
     setMessage('');
     socketRef.current?.emit('room:create', {
-      variant: selectedVariant,
+      variant: lobbyVariant,
       isPrivate: true,
       isRated: false,
       initialTimeMs: clockChoice,
@@ -445,20 +440,20 @@ export function OnlinePlayClient({
   }
 
   const canMove = connected && Boolean(gameId) && roomStatus === 'active'
-    && viewingLive && !roomSyncing && !movePending && !finishMessage && turnSide === side;
+    && viewingLive && !roomSyncing && !movePending && !resultCode && turnSide === side;
   // This route only accepts private, unrated games through the direct-room service.
-  const hintsAvailable = canMove && !boardEnded
+  const hintsAvailable = canMove
     && (initialTimeMs === 0 || (side === 'FIRST' ? firstRemainingMs : secondRemainingMs) > 0);
-  const hints = useChessHint(fen, hintsAvailable, locale);
+  const hints = useMoveHint(variant, fen, history, hintsAvailable, locale);
 
   const reviewAt = useCallback((ply: number) => {
     setSelectedSquare(null);
     setReviewPly(ply === history.length ? null : ply);
   }, [history.length]);
 
-  const playMove = useCallback((from: Square, to: Square) => {
-    if (!canMove || resumingRoomRef.current || !chess) return;
-    if (!chess.moves({ square: from, verbose: true }).some((move) => move.to === to)) return;
+  const playMove = useCallback((from: string, to: string) => {
+    if (!canMove || resumingRoomRef.current || !position) return;
+    if (!position.legalTargets(from).includes(to)) return;
     const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
     const requestId = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
     setMovePending(true);
@@ -468,18 +463,18 @@ export function OnlinePlayClient({
       requestId,
       from,
       to,
-      promotion: 'q',
+      ...(variant === 'CHESS' ? { promotion: 'q' as const } : {}),
     });
-  }, [canMove, chess, gameId, version]);
+  }, [canMove, position, gameId, version, variant]);
 
-  const handleSquareClick = useCallback((square: Square) => {
-    if (!canMove || resumingRoomRef.current || !chess) return;
+  const handleSquareClick = useCallback((square: string) => {
+    if (!canMove || resumingRoomRef.current || !position) return;
     if (selectedSquare && legalTargets.has(square)) {
       playMove(selectedSquare, square);
       return;
     }
-    setSelectedSquare(chess.get(square)?.color === chess.turn() ? square : null);
-  }, [canMove, chess, selectedSquare, legalTargets, playMove]);
+    setSelectedSquare(position.pieces.some((piece) => piece.square === square && piece.color === position.turn) ? square : null);
+  }, [canMove, position, selectedSquare, legalTargets, playMove]);
 
   function resign() {
     if (!connected || resumingRoomRef.current || !gameId || roomStatus !== 'active') return;
@@ -506,7 +501,7 @@ export function OnlinePlayClient({
     } catch { /* Storage may be disabled. */ }
     // Restart the page even when the URL is unchanged, so the finished room's socket is released.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign('/play/online');
+    window.location.assign(`/play/online?variant=${variant.toLowerCase()}`);
   }
 
   const connectionLabel = connected ? text.connected
@@ -523,16 +518,12 @@ export function OnlinePlayClient({
     </span>
   );
 
-  if (selectedVariant === 'XIANGQI' && roomStatus === 'idle') {
-    return <p className="mx-auto max-w-3xl px-4 py-12 text-center text-[var(--text-muted)]">{text.xiangqi}</p>;
-  }
-
-  if (!gameId || !chess) {
+  if (!gameId || !position) {
     return (
       <GameSetup title={text.title} status={connectionBadge} visual={(
         <div className="w-full max-w-sm" inert>
-          <ChessBoard fen={CHESS_INITIAL_FEN} selected={null} legalTargets={NO_TARGETS} interactive={false}
-            locale={locale} label={text.board} onSquare={noop} onDrop={noop} />
+          <GameBoard key={variant} variant={variant} fen={INITIAL_FEN[variant]} selected={null} legalTargets={NO_TARGETS} interactive={false}
+            locale={locale} label={boardLabel} onSquare={noop} onDrop={noop} />
         </div>
       )}>
         {roomStatus === 'waiting' ? (
@@ -549,6 +540,15 @@ export function OnlinePlayClient({
           <>
             <p className="text-sm text-[var(--text-muted)]">{text.subtitle}</p>
             <form className="grid gap-2" onSubmit={(event) => { event.preventDefault(); createRoom(); }}>
+              <label htmlFor="online-variant" className="text-sm font-semibold">{text.variant}</label>
+              <select id="online-variant" value={lobbyVariant} className="game-input" onChange={(event) => {
+                const next = event.target.value === 'XIANGQI' ? 'XIANGQI' : 'CHESS';
+                setLobbyVariant(next);
+                setSelectedVariant(next);
+              }}>
+                <option value="CHESS">{text.chess}</option>
+                <option value="XIANGQI">{text.xiangqi}</option>
+              </select>
               <label htmlFor="online-clock" className="text-sm font-semibold">{text.time}</label>
               <select id="online-clock" value={clockChoice} onChange={(event) => setClockChoice(Number(event.target.value))} className="game-input">
                 <option value={300_000}>{text.fiveMinutes}</option>
@@ -571,11 +571,16 @@ export function OnlinePlayClient({
 
   const flipped = (side === 'SECOND') !== boardReversed;
   const winner = resultCode === 'FIRST_WIN' ? 'FIRST' : resultCode === 'SECOND_WIN' ? 'SECOND' : null;
-  const active = roomStatus === 'active' && !finishMessage && !boardEnded ? turnSide : null;
-  const resultTitle = winner && side ? (winner === side ? text.won : text.lost) : finishMessage;
+  const active = roomStatus === 'active' && !resultCode ? turnSide : null;
+  const resultTitle = winner && side ? (winner === side ? text.won : text.lost)
+    : resultCode === 'DRAW' ? text.draw : text.ended;
   const reason = finishReason === 'TIMEOUT' ? text.timeout
     : finishReason === 'RESIGNATION' ? (winner === side ? text.opponentResigned : text.resignation)
-    : finishReason === 'CHECKMATE' && winner ? text.checkmate(winner === 'FIRST' ? text.first : text.second)
+    : finishReason === 'CHECKMATE' && winner ? text.checkmate(sideName(variant, winner === 'FIRST' ? 'w' : 'b', locale))
+    : finishReason === 'STALEMATE' && winner ? text.stalemate
+    : finishReason === 'PERPETUAL_CHECK' ? text.perpetualCheck
+    : finishReason === 'PERPETUAL_CHASE' ? text.perpetualChase
+    : finishReason === 'SIXTY_MOVE' ? text.sixtyMove
     : undefined;
   const voiceLabel = {
     off: text.voiceOff,
@@ -592,6 +597,7 @@ export function OnlinePlayClient({
     const isYou = playerSide === side;
     return (
       <PlayerCard
+        variant={variant}
         color={color}
         active={active === playerSide}
         captures={material.captures[color]}
@@ -608,23 +614,27 @@ export function OnlinePlayClient({
   return (
     <>
       <GameLayout
+        musicRef={music.attachAudio}
+        trackId={music.trackId}
+        onBoardInteraction={music.start}
         board={(
           <>
             {player(flipped ? 'w' : 'b')}
-            <ChessBoard fen={displayedFen} flipped={flipped} selected={viewingLive ? selectedSquare : null}
-              legalTargets={viewingLive ? legalTargets : NO_TARGETS} lastMove={reviewedMove ?? lastMove}
-              hint={hints.hint} interactive={canMove} locale={locale} label={text.board} onSquare={handleSquareClick} onDrop={playMove} />
+            <GameBoard key={variant} variant={variant} fen={displayedFen} flipped={flipped} selected={viewingLive ? selectedSquare : null}
+              legalTargets={viewingLive ? legalTargets : NO_TARGETS} lastMove={history[visiblePly - 1]}
+              hint={hints.hint} interactive={canMove} locale={locale} label={boardLabel} onSquare={handleSquareClick} onDrop={playMove} />
             {player(flipped ? 'b' : 'w')}
           </>
         )}
         sidebar={(
           <GameSidebar
             title={text.title}
-            detail={roomCode ? `${text.room} ${roomCode}` : undefined}
+            variant={variant}
+            detail={roomCode ? `${boardLabel} · ${text.room} ${roomCode}` : boardLabel}
             status={!viewingLive ? text.reviewing : roomStatus === 'finished' ? [resultTitle, reason].filter(Boolean).join(' · ') : statusText}
             connection={connectionBadge}
             moves={moves}
-            currentPly={reviewedMove ? (reviewPly ?? moves.length) : moves.length}
+            currentPly={reviewedMove ? visiblePly : moves.length}
             onSelectPly={history.length === moves.length ? reviewAt : undefined}
             locale={locale}
             message={message || voiceError}
@@ -657,6 +667,7 @@ export function OnlinePlayClient({
                 <GameAction icon={voice.enabled && !voice.muted ? Mic : MicOff} label={micLabel}
                   disabled={!voiceReady || voice.permissionPending} onClick={voice.toggleMic} />
                 <GameAction icon={sound.enabled ? Volume2 : VolumeX} label={text.sound} pressed={sound.enabled} onClick={() => void sound.toggle()} />
+                <GameMusicControls music={music} />
                 <GameAction icon={RotateCw} label={text.flip} onClick={() => setBoardReversed((value) => !value)} />
                 <GameAction icon={Lightbulb} label={hints.label} disabled={!hintsAvailable || hints.automatic} pressed={Boolean(hints.hint) && !hints.automatic}
                   onClick={() => { if (!resumingRoomRef.current) hints.request(); }} />

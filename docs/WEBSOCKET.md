@@ -1,5 +1,7 @@
 # WebSocket Real-time Protocol — Chess Arena
 
+Private rooms support `CHESS` and `XIANGQI`. Room creation, joins and resume responses identify the variant, so an invite uses the room's board regardless of the joining player's preference. Chess moves use coordinates from `a1` through `h8` and may include promotion. Xiangqi uses `a0` through `i9` and has no promotion.
+
 ## 1. Transport & Authentication
 
 - **Library**: Socket.IO v4 mounted on the unified Node.js + Next.js HTTP server (`src/server/main.ts`) with strict origin allowlist (`ALLOWED_ORIGINS`).

@@ -2,11 +2,13 @@
 
 import { memo, useEffect, useRef } from 'react';
 import { ListOrdered } from 'lucide-react';
+import type { GameVariant } from '@/core/game/types';
+import { sideName } from './GamePiece';
 import type { GameLocale } from './PlayerCard';
 
 export const MoveHistory = memo(function MoveHistory({
-  moves, currentPly, locale, onSelectPly,
-}: { moves: readonly string[]; currentPly: number; locale: GameLocale; onSelectPly?: (ply: number) => void }) {
+  moves, currentPly, locale, variant, onSelectPly,
+}: { moves: readonly string[]; currentPly: number; locale: GameLocale; variant: GameVariant; onSelectPly?: (ply: number) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLTableCellElement>(null);
 
@@ -36,8 +38,8 @@ export const MoveHistory = memo(function MoveHistory({
         <thead className="sticky top-0 z-10 bg-[var(--surface-elevated)] text-xs text-[var(--text-muted)]">
           <tr>
             <th scope="col" className="w-12 px-3 py-2">#</th>
-            <th scope="col" className="px-3 py-2">{locale === 'vi' ? 'Trắng' : 'White'}</th>
-            <th scope="col" className="px-3 py-2">{locale === 'vi' ? 'Đen' : 'Black'}</th>
+            <th scope="col" className="px-3 py-2">{sideName(variant, 'w', locale)}</th>
+            <th scope="col" className="px-3 py-2">{sideName(variant, 'b', locale)}</th>
           </tr>
         </thead>
         <tbody>
@@ -47,7 +49,7 @@ export const MoveHistory = memo(function MoveHistory({
               {[row * 2, row * 2 + 1].map((index) => {
                 const selected = currentPly === index + 1;
                 const notation = moves[index];
-                const side = index % 2 === 0 ? (locale === 'vi' ? 'Trắng' : 'White') : (locale === 'vi' ? 'Đen' : 'Black');
+                const side = sideName(variant, index % 2 === 0 ? 'w' : 'b', locale);
                 return (
                   <td key={index} ref={selected ? current : undefined} aria-current={selected || undefined} className={selected ? 'bg-emerald-100 font-bold text-emerald-900 dark:bg-emerald-900/55 dark:text-emerald-100' : ''}>
                     {notation && onSelectPly ? (

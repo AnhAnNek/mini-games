@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { GameResult, GameVariant, PlayerSide } from '../../core/game/types';
-import { applyLegalChessMove, CHESS_INITIAL_FEN } from '../../core/chess';
+import { applyLegalChessMove } from '../../core/chess';
+import { INITIAL_FEN } from '../../core/game/board';
+import { applyLegalXiangqiMove } from '../../core/xiangqi';
 import { prisma } from '../../database/prisma';
 import { calculateAuthoritativeClock } from '../../core/game/clock';
 
@@ -11,7 +13,7 @@ function playerRoomMembership(userId: string) {
 export async function findPlayerRoom(roomId: string, userId: string) {
   return prisma.gameRoom.findFirst({
     where: {
-      id: roomId, variant: 'CHESS', isRated: false,
+      id: roomId, isRated: false,
       OR: playerRoomMembership(userId),
     },
     select: { id: true },
@@ -21,7 +23,7 @@ export async function findPlayerRoom(roomId: string, userId: string) {
 export async function findPlayerRoomByInvite(code: string, inviteToken: string, userId: string) {
   const room = await prisma.gameRoom.findFirst({
     where: {
-      code: code.toUpperCase(), variant: 'CHESS', isRated: false, isPrivate: true,
+      code: code.toUpperCase(), isRated: false, isPrivate: true,
       OR: playerRoomMembership(userId),
     },
     select: { id: true, inviteToken: true },
@@ -42,7 +44,7 @@ export async function loadPlayerRoom(roomId: string, userId: string) {
       },
     } },
   });
-  if (!room || room.variant !== 'CHESS' || room.isRated) return null;
+  if (!room || room.isRated) return null;
   const game = room.games[0];
   const side = game ? game.participants[0]?.side
     : room.hostUserId === userId && room.status === 'OPEN' ? 'FIRST' : undefined;
@@ -62,17 +64,20 @@ export async function loadPlayerRoom(roomId: string, userId: string) {
   return {
     roomId: room.id,
     code: room.code,
+    variant: room.variant,
     side,
     inviteToken: room.isPrivate ? room.inviteToken : undefined,
     game: game && clock ? {
       gameId: game.id,
       fen: game.currentFen,
+      initialFen: game.initialFen,
       version: game.version,
       initialTimeMs: game.initialTimeMs,
       firstRemainingMs: clock.firstRemainingMs,
       secondRemainingMs: clock.secondRemainingMs,
       moves: game.moves.map(({ notation }) => notation),
       result: game.result,
+      terminationReason: game.terminationReason,
     } : undefined,
   };
 }
@@ -100,10 +105,6 @@ export async function createDirectRoom(input: {
   initialTimeMs: number;
   incrementMs: number;
 }): Promise<{ roomId: string; code: string; inviteToken: string }> {
-  if (input.variant !== 'CHESS') {
-    throw new OnlineGameError('UNSUPPORTED_VARIANT', 'Online Xiangqi is not available yet.');
-  }
-
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = randomRoomCode();
     const inviteToken = randomBytes(24).toString('base64url');
@@ -147,7 +148,7 @@ export async function joinDirectRoom(input: {
 }> {
   return prisma.$transaction(async (tx) => {
     const room = await tx.gameRoom.findUnique({ where: { code: input.code.toUpperCase() } });
-    if (!room || room.status !== 'OPEN') {
+    if (!room || room.status !== 'OPEN' || room.isRated) {
       throw new OnlineGameError('ROOM_NOT_AVAILABLE', 'Room not found or already full.');
     }
     if (room.isPrivate && room.inviteToken !== input.inviteToken) {
@@ -156,10 +157,6 @@ export async function joinDirectRoom(input: {
     if (room.hostUserId === input.userId) {
       throw new OnlineGameError('HOST_CANNOT_JOIN', 'Open this invite from another browser or device.');
     }
-    if (room.variant !== 'CHESS') {
-      throw new OnlineGameError('UNSUPPORTED_VARIANT', 'Online Xiangqi is not available yet.');
-    }
-
     const claimed = await tx.gameRoom.updateMany({
       where: { id: room.id, status: 'OPEN' },
       data: { status: 'IN_GAME' },
@@ -176,8 +173,8 @@ export async function joinDirectRoom(input: {
         mode: 'ONLINE',
         isRated: false,
         status: 'ACTIVE',
-        initialFen: CHESS_INITIAL_FEN,
-        currentFen: CHESS_INITIAL_FEN,
+        initialFen: INITIAL_FEN[room.variant],
+        currentFen: INITIAL_FEN[room.variant],
         currentTurn: 'FIRST',
         timeControlCategory: room.timeControlCategory,
         initialTimeMs: room.initialTimeMs,
@@ -232,7 +229,7 @@ export async function submitOnlineMove(input: {
       where: { id: input.gameId },
       include: { participants: true },
     });
-    if (!game || game.status !== 'ACTIVE') {
+    if (!game || game.mode !== 'ONLINE' || game.status !== 'ACTIVE') {
       throw new OnlineGameError('GAME_NOT_ACTIVE', 'This game is no longer active.');
     }
     const participant = game.participants.find((entry) => entry.userId === input.userId);
@@ -271,14 +268,23 @@ export async function submitOnlineMove(input: {
       };
     }
 
+    // Xiangqi repetition needs the positions since the last capture, before the current FEN.
+    const halfmoves = game.variant === 'XIANGQI' ? Number(game.currentFen.split(' ')[4]) : 0;
+    const previousMoves = halfmoves >= 3 ? await tx.gameMove.findMany({
+      where: { gameId: game.id, ply: { gte: Math.max(1, game.version - halfmoves), lt: game.version } },
+      orderBy: { ply: 'asc' },
+      select: { fenAfter: true },
+    }) : [];
+    const previousFens = previousMoves.map(({ fenAfter }) => fenAfter);
+    if (game.variant === 'XIANGQI' && game.version === halfmoves && halfmoves >= 3) {
+      previousFens.unshift(game.initialFen);
+    }
+
     let application: ReturnType<typeof applyLegalChessMove>;
     try {
-      application = applyLegalChessMove({
-        fen: game.currentFen,
-        from: input.from,
-        to: input.to,
-        promotion: input.promotion,
-      });
+      application = game.variant === 'XIANGQI'
+        ? applyLegalXiangqiMove(game.currentFen, input, previousFens)
+        : applyLegalChessMove({ ...input, fen: game.currentFen });
     } catch {
       throw new OnlineGameError('ILLEGAL_MOVE', 'That move is not legal.');
     }
@@ -335,6 +341,7 @@ export async function submitOnlineMove(input: {
     return {
       timedOut: false as const,
       gameId: game.id,
+      variant: game.variant,
       version,
       ply: version,
       uciMove: application.uciMove,
@@ -370,7 +377,7 @@ export async function resignOnlineGame(gameId: string, userId: string) {
       where: { id: gameId },
       include: { participants: true },
     });
-    if (!game || game.status !== 'ACTIVE') {
+    if (!game || game.mode !== 'ONLINE' || game.status !== 'ACTIVE') {
       throw new OnlineGameError('GAME_NOT_ACTIVE', 'This game is no longer active.');
     }
     const player = game.participants.find((participant) => participant.userId === userId);

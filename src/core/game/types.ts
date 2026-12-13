@@ -1,5 +1,10 @@
 export type GameVariant = 'CHESS' | 'XIANGQI';
 
+export function parseGameVariant(value?: string): GameVariant | undefined {
+  if (value === 'chess') return 'CHESS';
+  if (value === 'xiangqi') return 'XIANGQI';
+}
+
 export type GameMode = 'LOCAL' | 'AI' | 'ONLINE';
 
 /**
@@ -27,6 +32,7 @@ export type TerminationReason =
   | 'REPETITION'
   | 'FIFTY_MOVE'
   | 'SEVENTY_FIVE_MOVE'
+  | 'SIXTY_MOVE'
   | 'INSUFFICIENT_MATERIAL'
   | 'PERPETUAL_CHECK'
   | 'PERPETUAL_CHASE'

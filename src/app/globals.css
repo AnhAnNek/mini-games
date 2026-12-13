@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Xiangqi Noto Serif TC";
+  src: url("/fonts/xiangqi-noto-serif-tc.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+.xiangqi-glyph {
+  font-family: "Xiangqi Noto Serif TC", "Noto Serif CJK TC", "Microsoft JhengHei", "PingFang TC", SimSun, serif;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
@@ -90,9 +102,17 @@
   to { transform: translate(0, 0); }
 }
 
+@keyframes xiangqi-check-appear {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .chess-piece-moving {
     animation: chess-piece-slide 150ms ease-out;
+  }
+  .xiangqi-check-banner {
+    animation: xiangqi-check-appear 160ms ease-out;
   }
 }
 
@@ -109,10 +129,6 @@
   width: min(100%, 1440px);
   margin-inline: auto;
   padding: 12px;
-}
-
-.game-layout .chess-board {
-  aspect-ratio: 1;
 }
 
 .game-panel:not([hidden]) {
@@ -204,6 +220,9 @@
     align-items: start;
     gap: 16px;
     padding: 16px;
+  }
+  .game-layout:has(.xiangqi-board) {
+    --game-board-size: clamp(306px, calc((100dvh - 240px) * .9), 810px);
   }
   .game-sidebar {
     align-self: stretch;

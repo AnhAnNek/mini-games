@@ -63,17 +63,20 @@ export interface ServerToClientEvents {
   'room:resumed': (payload: {
     roomId: string;
     code: string;
+    variant: GameVariant;
     side: PlayerSide;
     inviteToken?: string;
     game?: {
       gameId: string;
       fen: string;
+      initialFen: string;
       version: number;
       initialTimeMs: number;
       firstRemainingMs: number;
       secondRemainingMs: number;
       moves: string[];
       result: GameResult | null;
+      terminationReason: TerminationReason | null;
     };
   }) => void;
   'room:resume-denied': (payload: { roomId: string }) => void;
@@ -81,6 +84,7 @@ export interface ServerToClientEvents {
     roomId: string;
     code: string;
     inviteToken: string;
+    variant: GameVariant;
     side: PlayerSide;
   }) => void;
   'room:joined': (payload: {

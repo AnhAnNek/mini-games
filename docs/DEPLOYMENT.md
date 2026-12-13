@@ -1,5 +1,7 @@
 # Deployment & Operations Guide — Chess Arena
 
+Apply Prisma migrations before starting the updated application. The Xiangqi migration adds the result code used for a 60-move draw.
+
 ## 1. Target Resource Profile
 
 Chess Arena is engineered for small self-hosted servers (VPS, homelab, TrueNAS SCALE / Portainer):
@@ -51,6 +53,6 @@ Keep the production Compose app listening on Windows loopback. Add the exact HTT
 node scripts/lan-https.mjs 192.168.1.2
 ```
 
-The proxy listens on that IP on port 443 and forwards to `127.0.0.1:3000`. It accepts LAN clients from the listening address's /24 and forwards WebSocket upgrades. Supply a key at `.lan-tls/server.key` and a server certificate with the LAN IP in its SAN at `.lan-tls/server.crt`. Both files are excluded from Git and the Docker build context.
+The proxy listens on that IP on port 443 and forwards to `127.0.0.1:3000` by default. If Docker publishes the app on port `3001`, use `node scripts/lan-https.mjs 192.168.1.2 443 3001` to forward to that port. The proxy accepts LAN clients from the listening address's /24 and forwards WebSocket upgrades. Supply a key at `.lan-tls/server.key` and a server certificate with the LAN IP in its SAN at `.lan-tls/server.crt`. Both files are excluded from Git and the Docker build context.
 
 When using a private CA, install only its public certificate on each client that should trust the site. Start the proxy again after reboot. If another device cannot reach port 443, check the Windows firewall for the LAN subnet.

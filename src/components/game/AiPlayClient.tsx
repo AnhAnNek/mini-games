@@ -2,28 +2,27 @@
 
 import Link from 'next/link';
 import { Bot, Swords, UsersRound } from 'lucide-react';
-import type { Square } from 'chess.js';
-import { CHESS_INITIAL_FEN } from '@/core/chess';
+import { INITIAL_FEN } from '@/core/game/board';
+import type { GameVariant } from '@/core/game/types';
 import { useAppPreferences } from '@/components/providers/AppPreferencesProvider';
-import { XiangqiBoardPreviewSvg } from '@/components/ui/VariantPreviewSvg';
-import { ChessBoard } from './ChessBoard';
+import { GameBoard } from './GameBoard';
 import { GameSetup } from './GameLayout';
 
-const NO_TARGETS = new Set<Square>();
+const NO_TARGETS = new Set<string>();
 function noop() {}
 
-export function AiPlayClient() {
+export function AiPlayClient({ variant }: { variant?: GameVariant }) {
   const { locale, selectedVariant } = useAppPreferences();
   const vi = locale === 'vi';
-  const xiangqi = selectedVariant === 'XIANGQI';
+  const activeVariant = variant ?? selectedVariant;
+  const xiangqi = activeVariant === 'XIANGQI';
+  const boardLabel = xiangqi ? (vi ? 'Bàn cờ tướng' : 'Xiangqi board') : (vi ? 'Bàn cờ vua' : 'Chess board');
 
   return (
     <GameSetup title={vi ? 'Đấu với AI' : 'Play against AI'} visual={(
       <div className="grid w-full max-w-sm place-items-center" inert>
-        {xiangqi ? <XiangqiBoardPreviewSvg /> : (
-          <ChessBoard fen={CHESS_INITIAL_FEN} selected={null} legalTargets={NO_TARGETS} interactive={false}
-            locale={locale} label={vi ? 'Bàn cờ vua' : 'Chess board'} onSquare={noop} onDrop={noop} />
-        )}
+        <GameBoard variant={activeVariant} fen={INITIAL_FEN[activeVariant]} selected={null} legalTargets={NO_TARGETS}
+          interactive={false} locale={locale} label={boardLabel} onSquare={noop} onDrop={noop} />
       </div>
     )}>
       <div className="flex items-start gap-3">
@@ -36,10 +35,10 @@ export function AiPlayClient() {
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link href="/play/local" className="game-primary-button">
+        <Link href={`/play/local?variant=${activeVariant.toLowerCase()}`} className="game-primary-button">
           <UsersRound size={16} aria-hidden="true" />{vi ? 'Chơi hai người' : 'Play locally'}
         </Link>
-        <Link href="/play/online" className="game-secondary-button">
+        <Link href={`/play/online?variant=${activeVariant.toLowerCase()}`} className="game-secondary-button">
           <Swords size={16} aria-hidden="true" />{vi ? 'Đấu trực tuyến' : 'Play online'}
         </Link>
       </div>

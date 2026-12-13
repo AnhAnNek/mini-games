@@ -28,9 +28,9 @@ Implemented in `src/core/chess/` backed by `chess.js` plus Chess Arena FIDE draw
 
 ---
 
-## 2. Chinese Chess / Xiangqi (Cờ tướng — WXF Ruleset)
+## 2. Chinese Chess / Xiangqi (Cờ tướng)
 
-Implemented in `src/core/xiangqi/` following the **World Xiangqi Federation (WXF)** ruleset.
+Local and private online games use the TypeScript engine in `src/core/xiangqi/`. The movement rules follow the [World Xiangqi Rules](https://www.wxf-xiangqi.org/images/wxf-rules/2018_World_XiangQi_Rules_English2018.pdf).
 
 ### 2.1 Board & Representation
 - **Grid**: 9 files (`a`–`i` or files `1`–`9`) × 10 ranks (`0`–`9`), **90 intersections**. Pieces render **on intersections**, never inside grid cells.
@@ -48,11 +48,13 @@ Implemented in `src/core/xiangqi/` following the **World Xiangqi Federation (WXF
 6. **Cannon (炮 / 砲, `C`/`c`)**: Moves orthogonally without jumping when **not** capturing; to **capture**, it must jump over **exactly one** intervening piece ("screen" / ngòi pháo) of either color onto an enemy piece.
 7. **Soldier (兵 / 卒, `P`/`p`)**: Before crossing the river, moves 1 step forward only. After crossing the river, moves 1 step forward or 1 step horizontally (left/right); never moves backward and does not promote on the back rank.
 
-### 2.3 Termination & WXF Repetition Rules
-- **Checkmate & Stalemate**: Unlike International Chess, **Stalemate (hết nước đi hợp lệ /困斃) is a LOSS** for the player with no legal moves!
-- **Perpetual Check (Trường chiếu)**: Unilaterally checking the opponent continuously across repeated cycles is **forbidden**; under WXF enforcement, the side committing perpetual check must deviate or loses (`PERPETUAL_CHECK`) if repeating past the threshold (3 occurrences of the same checking cycle).
-- **Perpetual Chase (Trường bắt)**: Continuously chasing the same unprotected non-General/non-Soldier piece (subject to WXF chase exceptions such as Generals/Soldiers chasing or pinned/protected targets) is **forbidden**; the offending side must deviate or forfeits (`PERPETUAL_CHASE`).
-- **Mutual / Non-Violating Repetition**: Repeated positions where neither side commits unilateral perpetual check/chase (or both sides commit equivalent violations, e.g., mutual check) result in a **Draw** (`REPETITION`).
-- **60-Move Natural Peace Rule**: 60 full moves (120 plies) without any capture (excluding check sequences depending on claim) results in a draw.
+### 2.3 Game results in casual play
 
-> **Verification Policy**: Full WXF compliance claims in UI/docs are gated on automated unit test suites covering every piece blocker, flying general pin, stalemate-as-loss, perpetual check, and perpetual chase scenario.
+- The player with no legal move loses. The result records checkmate if their general is in check and stalemate otherwise.
+- On the third occurrence of a position with the same side to move, the engine examines the moves in the repeated sequence. A side that checks throughout the sequence forfeits if the other side does not do the same.
+- A unilateral direct chase of the same fleeing piece also forfeits the game. The engine checks legal capture, legal recapture, and the exceptions for generals, soldiers and same-type chases. Equivalent violations and ordinary repetition result in a draw.
+- The game is drawn after 120 consecutive plies without a capture. The capture-free counter resets whenever a piece is captured.
+
+Full tournament adjudication remains pending. This includes discovered and mixed chases and the WXF adjustments for checks under the natural move limit.
+
+The board and server use coordinate pairs such as `b0c2`. The move list displays `b0–c2` for a quiet move or `b2×b9` for a capture.

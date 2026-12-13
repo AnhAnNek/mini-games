@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { once } from 'node:events';
 import next from 'next';
 import { getEnv } from '../config/env';
 import { logger } from '../common/logger';
@@ -65,18 +66,20 @@ async function bootstrap(): Promise<void> {
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   process.on('SIGINT', () => void shutdown('SIGINT'));
 
-  httpServer.listen(env.PORT, env.HOST, () => {
-    logger.info('Chess Arena server listening', {
-      host: env.HOST,
-      port: env.PORT,
-      mode: env.NODE_ENV,
-      domain: env.APP_DOMAIN,
-    });
+  const listening = once(httpServer, 'listening');
+  httpServer.listen(env.PORT, env.HOST);
+  await listening;
+  logger.info('Chess Arena server listening', {
+    host: env.HOST,
+    port: env.PORT,
+    mode: env.NODE_ENV,
+    domain: env.APP_DOMAIN,
   });
 }
 
 bootstrap().catch((error: unknown) => {
-  logger.error('Failed to start Chess Arena server', {
+  const addressInUse = error instanceof Error && 'code' in error && error.code === 'EADDRINUSE';
+  logger.error(addressInUse ? 'The configured port is in use. Set PORT to an available port.' : 'Failed to start Chess Arena server', {
     error: error instanceof Error ? error.stack ?? error.message : String(error),
   });
   process.exit(1);

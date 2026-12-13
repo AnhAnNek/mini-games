@@ -88,28 +88,28 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       switchLanguage: 'Switch to English',
     },
     home: {
-      heroBadge: 'Cờ Vua (FIDE) • Cờ Tướng (WXF) • Thời gian thực',
+      heroBadge: 'Cờ Vua • Cờ Tướng • Thời gian thực',
       heroTitle: 'Đấu trường cờ chiến thuật hiện đại',
       heroSubtitle:
-        'Chơi Cờ Vua Quốc Tế và Cờ Tướng cùng bạn bè, ghép trận trực tuyến, luyện tập cùng Stockfish & Pikafish hoặc phân tích ván đấu — nhẹ, chuẩn luật và sẵn sàng tự host.',
+        'Chơi cờ vua và cờ tướng trên cùng thiết bị hoặc mời bạn đấu trực tuyến.',
       selectVariant: 'Chọn bộ môn',
       chessTitle: 'Cờ Vua (International Chess)',
       chessSubtitle: 'Bàn cờ 8×8 ô vuông, chuẩn luật FIDE, AI Stockfish UCI',
       chessMeta: '8×8 Ô vuông • FEN & PGN',
       xiangqiTitle: 'Cờ Tướng (Xiangqi)',
-      xiangqiSubtitle: 'Bàn cờ 9×10 giao điểm, Sông & Cửu cung, chuẩn WXF, AI Pikafish',
-      xiangqiMeta: '9×10 Giao điểm • WXF Ruleset',
+      xiangqiSubtitle: 'Bàn có 90 giao điểm, sông và cửu cung',
+      xiangqiMeta: '9×10 giao điểm',
       modesHeading: 'Chế độ chơi',
       modes: {
         online: {
           title: 'Đấu trực tuyến',
-          desc: 'Ghép trận tự động hoặc phòng công khai theo thể thức Bullet, Blitz, Rapid, Classical.',
-          cta: 'Vào sảnh đấu',
+          desc: 'Đấu trực tiếp trong phòng mời, có tùy chọn đồng hồ.',
+          cta: 'Vào phòng đấu',
         },
         ai: {
           title: 'Đấu với AI',
-          desc: 'Thử sức từ cấp độ 1 đến 10 với Stockfish (Cờ Vua) và Pikafish (Cờ Tướng).',
-          cta: 'Chọn cấp độ AI',
+          desc: 'Đang phát triển chế độ Stockfish cho cờ vua và Pikafish cho cờ tướng.',
+          cta: 'Xem chế độ AI',
         },
         friends: {
           title: 'Chơi với bạn bè',
@@ -118,7 +118,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         },
         local: {
           title: 'Chơi 2 người trên máy',
-          desc: 'Thi đấu trực tiếp trên cùng thiết bị với đồng hồ, đi lại nước và xoay bàn cờ.',
+          desc: 'Luân phiên trên cùng thiết bị, xem lại hoặc hoàn tác nước đi.',
           cta: 'Bắt đầu ngay',
         },
       },
@@ -154,7 +154,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     },
     footer: {
       selfHosted: 'Tối ưu tự vận hành Docker / Nginx / Cloudflare Tunnel',
-      variants: 'Hỗ trợ Cờ Vua (FIDE) & Cờ Tướng (WXF)',
+      variants: 'Hỗ trợ cờ vua và cờ tướng',
       health: 'Trạng thái API',
     },
   },
@@ -175,28 +175,28 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       switchLanguage: 'Chuyển sang Tiếng Việt',
     },
     home: {
-      heroBadge: 'International Chess (FIDE) • Xiangqi (WXF) • Real-time',
+      heroBadge: 'International Chess • Xiangqi • Real-time',
       heroTitle: 'Modern tactical arena for Chess & Xiangqi',
       heroSubtitle:
-        'Play International Chess and Chinese Chess online, challenge Stockfish & Pikafish AI, play locally with friends, or analyze games — fast, rule-accurate, and built for self-hosting.',
+        'Play International Chess and Xiangqi on the same device or invite a friend to play online.',
       selectVariant: 'Choose variant',
       chessTitle: 'International Chess',
       chessSubtitle: '8×8 square grid, FIDE ruleset, Stockfish UCI engine',
       chessMeta: '8×8 Squares • FEN & PGN',
       xiangqiTitle: 'Chinese Chess (Xiangqi)',
-      xiangqiSubtitle: '9×10 intersection grid, River & Palaces, WXF ruleset, Pikafish UCI',
-      xiangqiMeta: '9×10 Intersections • WXF Ruleset',
+      xiangqiSubtitle: 'A board with 90 intersections, a river and two palaces',
+      xiangqiMeta: '9×10 intersections',
       modesHeading: 'Game Modes',
       modes: {
         online: {
           title: 'Play Online',
-          desc: 'Automatic matchmaking or open lobbies across Bullet, Blitz, Rapid, and Classical.',
-          cta: 'Enter lobby',
+          desc: 'Play live in a private room with an optional clock.',
+          cta: 'Open game room',
         },
         ai: {
           title: 'Play with AI',
-          desc: 'Challenge levels 1–10 powered by Stockfish (Chess) and Pikafish (Xiangqi).',
-          cta: 'Configure AI match',
+          desc: 'Stockfish for International Chess and Pikafish for Xiangqi are in development.',
+          cta: 'View AI setup',
         },
         friends: {
           title: 'Play with Friends',
@@ -242,7 +242,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     },
     footer: {
       selfHosted: 'Self-hosted ready for Docker / Nginx / Cloudflare Tunnel',
-      variants: 'International Chess (FIDE) & Xiangqi (WXF)',
+      variants: 'International Chess & Xiangqi',
       health: 'API Health',
     },
   },

@@ -1,6 +1,7 @@
 import { UserRound } from 'lucide-react';
-import type { PieceSymbol } from 'chess.js';
-import { ChessPieceImage } from './ChessPieceImage';
+import type { BoardPieceType } from '@/core/game/board';
+import type { GameVariant } from '@/core/game/types';
+import { GamePiece, pieceName, sideName } from './GamePiece';
 import { GameClock } from './GameClock';
 
 export type GameLocale = 'vi' | 'en';
@@ -8,7 +9,8 @@ export type GameLocale = 'vi' | 'en';
 interface Props {
   color: 'w' | 'b';
   active: boolean;
-  captures: readonly PieceSymbol[];
+  captures: readonly BoardPieceType[];
+  variant?: GameVariant;
   advantage: number;
   locale: GameLocale;
   identity?: string;
@@ -16,13 +18,8 @@ interface Props {
   clock?: number | null;
 }
 
-const PIECE_LABELS = {
-  vi: { p: 'Tốt', n: 'Mã', b: 'Tượng', r: 'Xe', q: 'Hậu', k: 'Vua' },
-  en: { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' },
-};
-
-export function PlayerCard({ color, active, captures, advantage, locale, identity, connection, clock }: Props) {
-  const side = color === 'w' ? (locale === 'vi' ? 'Trắng' : 'White') : (locale === 'vi' ? 'Đen' : 'Black');
+export function PlayerCard({ color, active, captures, advantage, locale, variant = 'CHESS', identity, connection, clock }: Props) {
+  const side = sideName(variant, color, locale);
   const turn = locale === 'vi' ? 'Đến lượt' : 'To move';
 
   return (
@@ -48,9 +45,9 @@ export function PlayerCard({ color, active, captures, advantage, locale, identit
             </span>
           )}
           {captures.length > 0 && (
-            <span className="inline-flex max-w-full items-center gap-1" role="img" aria-label={`${locale === 'vi' ? 'Đã bắt' : 'Captured'}: ${captures.map((piece) => PIECE_LABELS[locale][piece]).join(', ')}`}>
+            <span className="inline-flex max-w-full items-center gap-1" role="img" aria-label={`${locale === 'vi' ? 'Đã bắt' : 'Captured'}: ${captures.map((piece) => pieceName(variant, piece, locale)).join(', ')}`}>
               <svg viewBox={`0 0 ${12 + captures.length * 10} 17`} width={12 + captures.length * 10} height={17} className="max-w-full" aria-hidden="true">
-                {captures.map((piece, index) => <ChessPieceImage key={index} type={piece} color={color === 'w' ? 'b' : 'w'} x={index * 10} y={0} size={17} />)}
+                {captures.map((piece, index) => <GamePiece key={index} variant={variant} type={piece} color={color === 'w' ? 'b' : 'w'} x={index * 10} y={0} size={17} />)}
               </svg>
             </span>
           )}

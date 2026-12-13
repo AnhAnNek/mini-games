@@ -82,9 +82,13 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
 
+  if (parsed.NODE_ENV === 'development') {
+    allowedOriginsList.push(`http://localhost:${parsed.PORT}`, `http://127.0.0.1:${parsed.PORT}`);
+  }
+
   return {
     ...parsed,
-    allowedOriginsList,
+    allowedOriginsList: [...new Set(allowedOriginsList)],
   };
 }
 

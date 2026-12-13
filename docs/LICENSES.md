@@ -25,4 +25,8 @@
 ## 3. Chess & Xiangqi SVG Piece Assets
 
 - **International Chess SVG Pieces**: The 12 Staunton designs in `public/pieces/staunton/` are original artwork created for Chess Arena. They use local files and have no third-party attribution requirements.
-- **Xiangqi SVG Pieces**: Traditional discs with Chinese characters use standard system CJK serif typography.
+- **Xiangqi SVG Pieces**: Traditional discs use a 14-glyph subset of Noto Serif TC served locally. The [SIL Open Font License](../public/fonts/xiangqi-noto-serif-tc-OFL.txt) is distributed alongside the font.
+
+## 4. Background Music
+
+`public/sounds/quiet-board.mp3` is an original instrumental loop created for Chess Arena.
